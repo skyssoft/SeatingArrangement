@@ -2418,13 +2418,73 @@ function selectPositionHall(hallIndex) {
 
 
 function downloadPDF() {
-    const chosenOrientation = document.getElementById('pdfOrientation').value;
     const styleElement = document.getElementById('dynamicPrintOrientation');
 
-    if (chosenOrientation === 'landscape') {
-        styleElement.innerHTML = `@media print { @page { size: A4 landscape; margin: 10mm; } .master-table { width: 100% !important; } }`;
+    const isExamRegister = currentSelectedMode === 'master';
+    const chosenOrientation = isExamRegister
+        ? 'landscape'
+        : document.getElementById('pdfOrientation').value;
+
+    if (isExamRegister) {
+        // Fit WIDTH only. Do not scale down to fit the page height.
+        styleElement.innerHTML = `
+            @media print {
+                @page {
+                    size: A4 landscape !important;
+                    margin: 5mm !important;
+                }
+
+                html, body {
+                    width: auto !important;
+                    max-width: none !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    overflow: visible !important;
+                }
+
+                #printableArea, #dynamicOutput {
+                    display: block !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    box-sizing: border-box !important;
+                    zoom: 1 !important;
+                    transform: none !important;
+                }
+
+                .master-table {
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    min-width: 0 !important;
+                    table-layout: fixed !important;
+                    border-collapse: collapse !important;
+                    box-sizing: border-box !important;
+                    margin: 0 !important;
+                }
+
+                .master-table th,
+                .master-table td {
+                    box-sizing: border-box !important;
+                    white-space: normal !important;
+                    overflow-wrap: anywhere !important;
+                    word-break: break-word !important;
+                }
+            }
+        `;
+    } else if (chosenOrientation === 'landscape') {
+        styleElement.innerHTML = `
+            @media print {
+                @page { size: A4 landscape; margin: 10mm; }
+                .master-table { width: 100% !important; }
+            }
+        `;
     } else {
-        styleElement.innerHTML = `@media print { @page { size: A4 portrait; margin: 0mm; } }`;
+        styleElement.innerHTML = `
+            @media print {
+                @page { size: A4 portrait; margin: 0mm; }
+            }
+        `;
     }
 
     window.print();
