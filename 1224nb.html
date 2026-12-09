@@ -829,7 +829,11 @@
                    <option value="FYUG">FYUG</option> 
                    <option value="FYUG/CBCSS">FYUG/CBCSS</option>
                    <option value="CBCSS">CBCSS</option> 
+                   <option value="CBCSS-SDE">CBCSS-SDE</option> 
+                   <option value="SDE">SDE</option> 
                    <option value="PG">PG</option> 
+                   <option value=""></option> 
+
                 </select>
 
                 <select id="examSession" class="input-exam">
@@ -863,7 +867,12 @@
         <div class="upload-group">
             <div style="flex: 1; min-width: 150px;">
 
-           <label for="date">Exam Date:</label> <input type="date" id="date" name="date" >
+           <label for="date">Exam Date:</label>
+           <input type="date" id="date" name="date">
+            </div>
+            <div style="flex: 1; min-width: 150px;">
+                <label for="examTime">Exam Time:</label>
+                <input type="time" id="examTime" name="examTime" value="10:00">
             </div>
             <div style="flex: 1; min-width: 150px;">
                 <label>Default students strength to all classes:</label>
@@ -1116,14 +1125,47 @@ function adjustPaperInHall(hallIndex, paperName, delta) {
     calculateHallsDistributionMatrix();
     renderOutput('cards');
 }
+function formatExamTime(timeValue) {
+    if (!timeValue) return '';
+
+    const [hoursText, minutesText] = timeValue.split(':');
+    let hours = parseInt(hoursText, 10);
+    const minutes = minutesText || '00';
+    const period = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+
+    return `${hours}.${minutes} ${period}`;
+}
+
 function getSelectedExamDate() {
     const dateValue = document.getElementById('date').value;
+    const timeValue = document.getElementById('examTime')?.value || '';
 
-    if (!dateValue) return '';
+    let formattedDate = '';
+    if (dateValue) {
+        const [year, month, day] = dateValue.split('-');
+        formattedDate = `${day}-${month}-${year}`;
+    }
 
-    const [year, month, day] = dateValue.split('-');
+    const formattedTime = formatExamTime(timeValue);
+    return [formattedDate, formattedTime].filter(Boolean).join(' ');
+}
 
-    return `${day}-${month}-${year}`;
+function updateExamDateTime() {
+    const selectedDateTime = getSelectedExamDate();
+
+    globalPaperOrder.forEach(paper => {
+        if (papersMasterMap[paper]) {
+            papersMasterMap[paper].forEach(student => {
+                student.dateTime = selectedDateTime;
+            });
+        }
+    });
+
+    if (globalPaperOrder.length > 0) {
+        calculateHallsDistributionMatrix();
+        renderOutput(currentSelectedMode);
+    }
 }
 
 async function loadData() {
@@ -1302,7 +1344,7 @@ function renderHallCard(chunk, num, date) {
                 <label style="font-size:11px; margin-bottom:2px;">Assign Room Name:</label>
                 <input type="text" 
                        class="room-input-edit" 
-                       placeholder="e.g. Seminar Hall, Room 12" 
+                       placeholder="e.g. Seminar Hall, 212" 
                        value="${currentRoomName}" 
                        oninput="handleRoomNameChange(${num}, this.value)">
             </div>
@@ -1334,7 +1376,7 @@ function renderHallCard(chunk, num, date) {
         <div class="class-header">
             <div class="header-main">
                 <b>Hall No. ${num}</b> 
-                <b style="margin-left:15px;">Room: <span style="text-decoration: underline;">${roomDisplayLabel}</span></b> 
+                <b style="margin-left:15px;">Room: <span>________${roomDisplayLabel}<span></b> 
                 <b style="margin-left:15px;">${date}</b> 
                 <b> (${examName})</b>
             </div>
@@ -1428,26 +1470,9 @@ function adjustPaperInHall(hallIndex, paperName, delta) {
     renderOutput('cards');
 }
 
-document.getElementById('date').addEventListener('change', function () {
-    if (globalPaperOrder.length === 0) return;
-
-    const selectedDate = getSelectedExamDate();
-
-    // Update the date for every student in every paper
-    globalPaperOrder.forEach(paper => {
-        if (papersMasterMap[paper]) {
-            papersMasterMap[paper].forEach(student => {
-                student.dateTime = selectedDate;
-            });
-        }
-    });
-
-    // Recalculate hall allocation
-    calculateHallsDistributionMatrix();
-
-    // Refresh whichever output is currently selected
-    renderOutput(currentSelectedMode);
-});
+// Changing either the exam date or exam time updates every generated document.
+document.getElementById('date').addEventListener('change', updateExamDateTime);
+document.getElementById('examTime').addEventListener('change', updateExamDateTime);
 
 
 
@@ -1469,7 +1494,6 @@ function renderMasterTable() {
             <h4 style="margin-top:1px; margin-bottom:1px;">
                 Date & Time: ${processedHallsData[0]?.[0]?.dateTime || ''}
             </h4>
-           
         </div>
 
         <table class="master-table">
@@ -2189,11 +2213,7 @@ function renderPositionPrintSheets() {
     const examScheme = document.getElementById('examScheme').value;
     const examSession = document.getElementById('examSession').value;
     const examYear = document.getElementById('examYear').value;
-    const rawDate = document.getElementById('date')?.value || '';
-
-const examDate = rawDate
-    ? rawDate.split('-').reverse().join('-')
-    : '';
+    const examDate = getSelectedExamDate();
 
     const examinationName =
         `${examName} ${examScheme} Examination ${examSession} ${examYear}`
@@ -2277,7 +2297,7 @@ const examDate = rawDate
                             SEATING POSITION  (${examDate})
                              
                         </div>
-                       
+                        
 
                     </div>
 
